@@ -2,85 +2,94 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#16181d">
 <title>Manette Sumo</title>
 <style>
-/* VOICE: un vrai objet de jeu, net et sans fioritures
-   IDEA: une manette de console posée à plat sur l'écran
-   PICTURE: le gros joystick rond est l'image de la page
+/* VOICE: une manette de radiocommande, lisible d'un coup d'œil
+   IDEA: le boîtier d'une télécommande RC tenu à deux mains
+   PICTURE: deux joysticks : gauche = vitesse (haut/bas), droit = direction (gauche/droite)
    COLOUR and TYPE: anthracite, orange du ring, rouge pour STOP · police système grasse
-   LAYOUT: portrait : barre d'état, joystick, vitesse, STOP · paysage : joystick à gauche, réglages à droite */
+   LAYOUT: paysage : joystick | centre (état, vitesse max, STOP) | joystick */
 :root{--bg:#16181d;--pad:#22252d;--line:#343844;--ink:#f2f3f5;--mute:#9aa0ac;--acc:#ff7a1a;--ok:#2fcf7a;--stop:#e5383b}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   user-select:none;-webkit-user-select:none;overscroll-behavior:none;touch-action:none;overflow:hidden}
-.app{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:14px;padding:14px max(14px,env(safe-area-inset-left)) 18px}
-header{display:flex;align-items:center;gap:12px}
-h1{font-size:20px;margin:0;font-weight:800;letter-spacing:.2px}
-.etat{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px;margin-left:auto}
+.app{height:100%;display:grid;grid-template-columns:1fr minmax(190px,26%) 1fr;align-items:center;gap:12px;
+  padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.cote{display:grid;justify-items:center;gap:8px}
+.titre{font-weight:800;font-size:15px;color:var(--mute)}
+.titre b{color:var(--ink)}
+.stick{position:relative;width:min(40vw,74vh,300px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 50% 45%,#2b2f39,#1c1f26 70%);border:2px solid var(--line);
+  box-shadow:inset 0 10px 30px #0008,0 2px 0 #ffffff10}
+.rail{position:absolute;background:#0d0f13;border:1px solid var(--line);border-radius:999px}
+.vert .rail{left:50%;top:10%;bottom:10%;width:22%;transform:translateX(-50%)}
+.hori .rail{top:50%;left:10%;right:10%;height:22%;transform:translateY(-50%)}
+.bouton{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 40% 35%,#ffa25c,var(--acc) 55%,#c8560b);box-shadow:0 8px 18px #000a,inset 0 -6px 12px #0004;z-index:2}
+.lbl{position:absolute;color:var(--mute);font-size:12px;font-weight:800;z-index:1}
+.h{top:3%;left:50%;transform:translateX(-50%)}.b{bottom:3%;left:50%;transform:translateX(-50%)}
+.g{left:4%;top:50%;transform:translateY(-50%)}.d{right:4%;top:50%;transform:translateY(-50%)}
+.val{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px;min-width:6ch;text-align:center}
+.centre{display:grid;gap:10px;align-content:center}
+.etat{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mute);font-size:14px}
 .dot{width:12px;height:12px;border-radius:50%;background:#555b66;box-shadow:0 0 0 3px #555b6633}
 .on .dot{background:var(--ok);box-shadow:0 0 0 3px #2fcf7a44}
 .on .etat{color:var(--ink)}
-button{font:inherit;font-weight:800;border:0;border-radius:14px;min-height:48px;padding:0 18px;color:var(--ink);background:var(--pad);
-  border:1px solid var(--line)}
+button{font:inherit;font-weight:800;border-radius:14px;min-height:46px;padding:0 14px;color:var(--ink);background:var(--pad);border:1px solid var(--line)}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #connect{background:var(--acc);border-color:var(--acc);color:#1a1006}
 .on #connect{background:var(--pad);border-color:var(--line);color:var(--ink)}
-.centre{display:grid;place-items:center}
-#zone{position:relative;width:min(78vw,52vh,380px);aspect-ratio:1;border-radius:50%;
-  background:radial-gradient(circle at 50% 45%,#2b2f39,#1c1f26 70%);border:2px solid var(--line);
-  box-shadow:inset 0 10px 30px #0008,0 2px 0 #ffffff10}
-#zone::before,#zone::after{content:"";position:absolute;background:var(--line);opacity:.7}
-#zone::before{left:50%;top:12%;bottom:12%;width:2px;transform:translateX(-1px)}
-#zone::after{top:50%;left:12%;right:12%;height:2px;transform:translateY(-1px)}
-#bouton{position:absolute;left:50%;top:50%;width:38%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 40% 35%,#ffa25c,var(--acc) 55%,#c8560b);box-shadow:0 8px 18px #000a,inset 0 -6px 12px #0004;z-index:1}
-.lbl{position:absolute;color:var(--mute);font-size:13px;font-weight:700}
-.av{top:3%;left:50%;transform:translateX(-50%)}.ar{bottom:3%;left:50%;transform:translateX(-50%)}
-.ga{left:4%;top:50%;transform:translateY(-50%)}.dr{right:4%;top:50%;transform:translateY(-50%)}
-.bas{display:grid;gap:12px}
-.vit{display:flex;align-items:center;gap:12px;background:var(--pad);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
-.vit span{font-weight:800;white-space:nowrap}
-#val{min-width:4ch;text-align:right;color:var(--acc)}
-input[type=range]{flex:1;accent-color:var(--acc);height:32px}
-#stop{background:var(--stop);border-color:var(--stop);min-height:64px;font-size:22px;letter-spacing:1px}
-#msg{color:var(--mute);font-size:14px;min-height:1.4em;text-align:center}
+#stop{background:var(--stop);border-color:var(--stop);min-height:60px;font-size:21px;letter-spacing:1px}
+.vit{display:grid;gap:4px;background:var(--pad);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.vit div{display:flex;justify-content:space-between;font-weight:800}
+#vval{color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px}
+#msg{color:var(--mute);font-size:13px;text-align:center;min-height:2.6em}
 #msg.err{color:#ff8b8d}
-.lect{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;text-align:center}
-@media (orientation:landscape) and (max-height:560px){
-  .app{grid-template-rows:auto 1fr;grid-template-columns:1fr minmax(240px,38%)}
-  header{grid-column:1/-1}
-  #zone{width:min(70vh,46vw)}
-  .bas{align-content:center}
-}
-@media (prefers-reduced-motion:no-preference){#bouton.libre{transition:left .12s ease-out,top .12s ease-out}}
+.petit{min-height:38px;font-size:13px}
+#tourner{display:none;position:fixed;inset:0;z-index:9;background:var(--bg);place-items:center;text-align:center;padding:24px}
+#tourner p{font-size:18px;font-weight:800;max-width:22ch;margin:0 auto 16px}
+@media (orientation:portrait){#tourner{display:grid}}
+@media (prefers-reduced-motion:no-preference){.bouton.libre{transition:left .12s ease-out,top .12s ease-out}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <header>
-    <h1>Manette Sumo</h1>
+  <section class="cote">
+    <div class="titre"><b>VITESSE</b> · avant / arrière</div>
+    <div class="stick vert" id="sVit" aria-label="Joystick gauche : vitesse">
+      <div class="rail"></div>
+      <span class="lbl h">avant</span><span class="lbl b">arrière</span>
+      <div class="bouton libre" id="bVit"></div>
+    </div>
+    <div class="val" id="lVit">0 %</div>
+  </section>
+
+  <section class="centre">
     <div class="etat"><span class="dot"></span><span id="etat">déconnecté</span></div>
     <button id="connect" type="button">Connecter</button>
-  </header>
-
-  <div class="centre">
-    <div id="zone" aria-label="Joystick : glissez pour piloter le robot">
-      <span class="lbl av">avant</span><span class="lbl ar">arrière</span>
-      <span class="lbl ga">gauche</span><span class="lbl dr">droite</span>
-      <div id="bouton" class="libre"></div>
-    </div>
-  </div>
-
-  <div class="bas">
-    <div class="lect" id="lect">x 0 · y 0</div>
-    <label class="vit"><span>Vitesse max</span><input id="vitesse" type="range" min="20" max="100" step="5" value="100"><span id="val">100 %</span></label>
+    <label class="vit"><div><span>Vitesse max</span><span id="vval">100 %</span></div>
+      <input id="vmax" type="range" min="20" max="100" step="5" value="100"></label>
     <button id="stop" type="button">STOP</button>
+    <button id="plein" class="petit" type="button">Plein écran</button>
     <div id="msg">Allumez le robot, puis touchez « Connecter ».</div>
-  </div>
+  </section>
+
+  <section class="cote">
+    <div class="titre"><b>DIRECTION</b> · gauche / droite</div>
+    <div class="stick hori" id="sDir" aria-label="Joystick droit : direction">
+      <div class="rail"></div>
+      <span class="lbl g">gauche</span><span class="lbl d">droite</span>
+      <div class="bouton libre" id="bDir"></div>
+    </div>
+    <div class="val" id="lDir">0 %</div>
+  </section>
 </div>
+
+<div id="tourner"><div><p>Tournez le téléphone à l'horizontale</p><button id="plein2" type="button">Plein écran horizontal</button></div></div>
 
 <script>
 {
@@ -88,20 +97,20 @@ const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 const enc = new TextEncoder();
 const $ = id => document.getElementById(id);
-const app = $('app'), zone = $('zone'), bouton = $('bouton');
+const app = $('app');
 
 let device = null, rx = null, sansReponse = false;
 let occupe = false, file = [], msgJoy = null;
-let jx = 0, jy = 0, actif = false, minuteur = null;
+let vitesse = 0, direction = 0, minuteur = null;
 
 function info(t, erreur) { const m = $('msg'); m.textContent = t; m.className = erreur ? 'err' : ''; }
-function etat(connecte) {
-  app.classList.toggle('on', connecte);
-  $('etat').textContent = connecte ? 'connecté' : 'déconnecté';
-  $('connect').textContent = connecte ? 'Déconnecter' : 'Connecter';
+function etat(c) {
+  app.classList.toggle('on', c);
+  $('etat').textContent = c ? 'connecté' : 'déconnecté';
+  $('connect').textContent = c ? 'Déconnecter' : 'Connecter';
 }
 
-// ---------- envoi : une écriture à la fois, les ordres importants passent avant le joystick ----------
+// ---------- envoi : une écriture à la fois, les ordres importants passent avant les joysticks ----------
 async function ecrire(texte) {
   const data = enc.encode(texte + '\n');
   if (sansReponse && rx.writeValueWithoutResponse) return rx.writeValueWithoutResponse(data);
@@ -122,7 +131,7 @@ async function pompe() {
 function envoyerOrdre(t) { if (!rx) return; file.push(t); pompe(); }
 function envoyerJoy(t) { if (!rx) return; msgJoy = t; pompe(); }
 
-// ---------- connexion Bluetooth ----------
+// ---------- Bluetooth ----------
 async function connecter() {
   if (!window.isSecureContext || !navigator.bluetooth) {
     info('Bluetooth indisponible ici : ouvrez cette page dans Chrome sur Android, à une adresse https://', true);
@@ -130,10 +139,7 @@ async function connecter() {
   }
   try {
     info('Choisissez « SUMO-ROBOKO » dans la liste…');
-    device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'SUMO' }, { services: [NUS] }],
-      optionalServices: [NUS]
-    });
+    device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'SUMO' }, { services: [NUS] }], optionalServices: [NUS] });
     device.addEventListener('gattserverdisconnected', deconnecte);
     info('Connexion…');
     const serveur = await device.gatt.connect();
@@ -142,8 +148,8 @@ async function connecter() {
     sansReponse = !!rx.properties.writeWithoutResponse;
     file = []; msgJoy = null; occupe = false;
     etat(true);
-    envoyerOrdre('V,' + $('vitesse').value);
-    info('Connecté. Glissez le rond orange pour piloter.');
+    envoyerOrdre('V,' + $('vmax').value);
+    info('Connecté. Pouce gauche : vitesse · pouce droit : direction.');
   } catch (e) {
     rx = null; etat(false);
     if (e && e.name === 'NotFoundError') info('Aucun robot choisi. Le robot est-il allumé ?', true);
@@ -152,7 +158,7 @@ async function connecter() {
 }
 function deconnecte() {
   rx = null; occupe = false; file = []; msgJoy = null;
-  relacher();
+  toutRelacher();
   etat(false);
   info('Robot déconnecté (il s’est arrêté). Touchez « Connecter ».', true);
 }
@@ -161,60 +167,82 @@ $('connect').addEventListener('click', () => {
   else connecter();
 });
 
-// ---------- joystick ----------
-function placer(px, py) {                         // px, py : -1..1
-  bouton.style.left = (50 + px * 31) + '%';
-  bouton.style.top  = (50 + py * 31) + '%';
+// ---------- joysticks (chacun suit son propre doigt) ----------
+function envoyer() { envoyerJoy('J,' + direction + ',' + vitesse); }
+function demarrerEnvoi() { if (!minuteur) { envoyer(); minuteur = setInterval(envoyer, 66); } }
+function arreterEnvoiSiLibre() {
+  if (sticks.every(s => s.doigt === null)) {
+    clearInterval(minuteur); minuteur = null;
+    msgJoy = null;
+    envoyerOrdre('J,0,0');
+  }
 }
-function lirePosition(ev) {
-  const r = zone.getBoundingClientRect();
-  const rayon = r.width / 2;
-  let dx = (ev.clientX - (r.left + rayon)) / (rayon * 0.62);
-  let dy = (ev.clientY - (r.top + rayon)) / (rayon * 0.62);
-  const n = Math.hypot(dx, dy);
-  if (n > 1) { dx /= n; dy /= n; }
-  placer(dx, dy);
-  let x = Math.round(dx * 100), y = Math.round(-dy * 100);   // y positif = avant
-  if (Math.abs(x) < 8) x = 0;
-  if (Math.abs(y) < 8) y = 0;
-  jx = x; jy = y;
-  $('lect').textContent = 'x ' + x + ' · y ' + y;
-}
-function tic() { envoyerJoy('J,' + jx + ',' + jy); }   // ~15 fois par seconde tant que le doigt est posé
-function appuyer(ev) {
-  ev.preventDefault();
-  zone.setPointerCapture(ev.pointerId);
-  actif = true;
-  bouton.classList.remove('libre');
-  lirePosition(ev);
-  tic();
-  clearInterval(minuteur);
-  minuteur = setInterval(tic, 66);
-}
-function bouger(ev) { if (actif) { ev.preventDefault(); lirePosition(ev); } }
-function relacher() {
-  actif = false;
-  clearInterval(minuteur);
-  bouton.classList.add('libre');
-  placer(0, 0);
-  jx = 0; jy = 0;
-  $('lect').textContent = 'x 0 · y 0';
-  msgJoy = null;
-  envoyerOrdre('J,0,0');
-}
-zone.addEventListener('pointerdown', appuyer);
-zone.addEventListener('pointermove', bouger);
-zone.addEventListener('pointerup', relacher);
-zone.addEventListener('pointercancel', relacher);
-zone.addEventListener('lostpointercapture', () => { if (actif) relacher(); });
 
-// ---------- vitesse et STOP ----------
-$('vitesse').addEventListener('input', e => { $('val').textContent = e.target.value + ' %'; });
-$('vitesse').addEventListener('change', e => envoyerOrdre('V,' + e.target.value));
-$('stop').addEventListener('click', () => { relacher(); file = []; envoyerOrdre('S'); info('STOP envoyé.'); });
+function creerStick(zoneId, boutonId, axe, labelId, appliquer) {
+  const s = { zone: $(zoneId), bouton: $(boutonId), doigt: null };
+  function placer(v) {                                   // v : -1..1 sur l'axe du joystick
+    if (axe === 'y') { s.bouton.style.left = '50%'; s.bouton.style.top = (50 - v * 32) + '%'; }
+    else { s.bouton.style.top = '50%'; s.bouton.style.left = (50 + v * 32) + '%'; }
+  }
+  function lire(ev) {
+    const r = s.zone.getBoundingClientRect();
+    const rayon = r.width / 2;
+    let v = axe === 'y'
+      ? -(ev.clientY - (r.top + rayon)) / (rayon * 0.64)
+      :  (ev.clientX - (r.left + rayon)) / (rayon * 0.64);
+    v = Math.max(-1, Math.min(1, v));
+    placer(v);
+    let p = Math.round(v * 100);
+    if (Math.abs(p) < 8) p = 0;                         // zone morte au centre
+    $(labelId).textContent = p + ' %';
+    appliquer(p);
+  }
+  s.zone.addEventListener('pointerdown', ev => {
+    if (s.doigt !== null) return;
+    ev.preventDefault();
+    s.doigt = ev.pointerId;
+    s.zone.setPointerCapture(ev.pointerId);
+    s.bouton.classList.remove('libre');
+    lire(ev);
+    demarrerEnvoi();
+  });
+  s.zone.addEventListener('pointermove', ev => { if (ev.pointerId === s.doigt) { ev.preventDefault(); lire(ev); } });
+  const fin = ev => { if (ev.pointerId === s.doigt) s.relacher(); };
+  s.zone.addEventListener('pointerup', fin);
+  s.zone.addEventListener('pointercancel', fin);
+  s.zone.addEventListener('lostpointercapture', fin);
+  s.relacher = () => {
+    s.doigt = null;
+    s.bouton.classList.add('libre');
+    placer(0);
+    $(labelId).textContent = '0 %';
+    appliquer(0);
+    arreterEnvoiSiLibre();
+  };
+  return s;
+}
+const sticks = [
+  creerStick('sVit', 'bVit', 'y', 'lVit', p => { vitesse = p; }),
+  creerStick('sDir', 'bDir', 'x', 'lDir', p => { direction = p; })
+];
+function toutRelacher() { sticks.forEach(s => { if (s.doigt !== null) s.relacher(); }); vitesse = 0; direction = 0; }
 
-// si l'application passe en arrière-plan : on arrête le robot
-document.addEventListener('visibilitychange', () => { if (document.hidden) { relacher(); envoyerOrdre('S'); } });
+// ---------- vitesse max, STOP, plein écran ----------
+$('vmax').addEventListener('input', e => { $('vval').textContent = e.target.value + ' %'; });
+$('vmax').addEventListener('change', e => envoyerOrdre('V,' + e.target.value));
+$('stop').addEventListener('click', () => { toutRelacher(); file = []; msgJoy = null; envoyerOrdre('S'); info('STOP envoyé.'); });
+
+async function pleinEcran() {
+  try {
+    await document.documentElement.requestFullscreen();
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (e) { info('Plein écran refusé : tournez simplement le téléphone.', true); }
+}
+$('plein').addEventListener('click', pleinEcran);
+$('plein2').addEventListener('click', pleinEcran);
+
+// si l'application passe en arrière-plan : le robot s'arrête
+document.addEventListener('visibilitychange', () => { if (document.hidden) { toutRelacher(); envoyerOrdre('S'); } });
 
 if (!window.isSecureContext || !navigator.bluetooth)
   info('Pour piloter : ouvrez cette page dans Chrome sur Android, à une adresse https://', true);
