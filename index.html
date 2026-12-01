@@ -8,9 +8,9 @@
 <style>
 /* VOICE: une manette de radiocommande, lisible d'un coup d'œil
    IDEA: le boîtier d'une télécommande RC tenu à deux mains
-   PICTURE: deux joysticks : gauche = vitesse (haut/bas), droit = direction (gauche/droite)
+   PICTURE: comme une manette PlayStation : joystick gauche = orientation (360°), joystick droit = vitesse (haut = 100 %)
    COLOUR and TYPE: anthracite, orange du ring, rouge pour STOP · police système grasse
-   LAYOUT: paysage : joystick | centre (état, vitesse max, STOP) | joystick */
+   LAYOUT: paysage : joystick orientation | centre (état, vitesse max, STOP) | joystick vitesse */
 :root{--bg:#16181d;--pad:#22252d;--line:#343844;--ink:#f2f3f5;--mute:#9aa0ac;--acc:#ff7a1a;--ok:#2fcf7a;--stop:#e5383b}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -25,8 +25,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-ap
   background:radial-gradient(circle at 50% 45%,#2b2f39,#1c1f26 70%);border:2px solid var(--line);
   box-shadow:inset 0 10px 30px #0008,0 2px 0 #ffffff10}
 .rail{position:absolute;background:#0d0f13;border:1px solid var(--line);border-radius:999px}
-.vert .rail{left:50%;top:10%;bottom:10%;width:22%;transform:translateX(-50%)}
-.hori .rail{top:50%;left:10%;right:10%;height:22%;transform:translateY(-50%)}
+.vert .rail{left:50%;top:10%;bottom:50%;width:22%;transform:translateX(-50%);border-radius:999px 999px 8px 8px}
+.vert .jauge{position:absolute;left:50%;bottom:50%;width:22%;height:0;transform:translateX(-50%);background:var(--acc);opacity:.35;border-radius:999px 999px 0 0}
+.croix::before,.croix::after{content:"";position:absolute;background:var(--line);opacity:.7}
+.croix::before{left:50%;top:12%;bottom:12%;width:2px;transform:translateX(-1px)}
+.croix::after{top:50%;left:12%;right:12%;height:2px;transform:translateY(-1px)}
 .bouton{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
   background:radial-gradient(circle at 40% 35%,#ffa25c,var(--acc) 55%,#c8560b);box-shadow:0 8px 18px #000a,inset 0 -6px 12px #0004;z-index:2}
 .lbl{position:absolute;color:var(--mute);font-size:12px;font-weight:800;z-index:1}
@@ -59,13 +62,13 @@ input[type=range]{width:100%;accent-color:var(--acc);height:30px}
 <body>
 <div class="app" id="app">
   <section class="cote">
-    <div class="titre"><b>VITESSE</b> · avant / arrière</div>
-    <div class="stick vert" id="sVit" aria-label="Joystick gauche : vitesse">
-      <div class="rail"></div>
+    <div class="titre"><b>ORIENTATION</b> · 360°</div>
+    <div class="stick croix" id="sDir" aria-label="Joystick gauche : orientation">
       <span class="lbl h">avant</span><span class="lbl b">arrière</span>
-      <div class="bouton libre" id="bVit"></div>
+      <span class="lbl g">gauche</span><span class="lbl d">droite</span>
+      <div class="bouton libre" id="bDir"></div>
     </div>
-    <div class="val" id="lVit">0 %</div>
+    <div class="val" id="lDir">avant</div>
   </section>
 
   <section class="centre">
@@ -79,13 +82,13 @@ input[type=range]{width:100%;accent-color:var(--acc);height:30px}
   </section>
 
   <section class="cote">
-    <div class="titre"><b>DIRECTION</b> · gauche / droite</div>
-    <div class="stick hori" id="sDir" aria-label="Joystick droit : direction">
-      <div class="rail"></div>
-      <span class="lbl g">gauche</span><span class="lbl d">droite</span>
-      <div class="bouton libre" id="bDir"></div>
+    <div class="titre"><b>VITESSE</b> · poussez vers le haut</div>
+    <div class="stick vert" id="sVit" aria-label="Joystick droit : vitesse, de 0 à 100 % vers le haut">
+      <div class="rail"></div><div class="jauge" id="jauge"></div>
+      <span class="lbl h">100 %</span><span class="lbl b">0</span>
+      <div class="bouton libre" id="bVit"></div>
     </div>
-    <div class="val" id="lDir">0 %</div>
+    <div class="val" id="lVit">0 %</div>
   </section>
 </div>
 
@@ -101,7 +104,7 @@ const app = $('app');
 
 let device = null, rx = null, sansReponse = false;
 let occupe = false, file = [], msgJoy = null;
-let vitesse = 0, direction = 0, minuteur = null;
+let minuteur = null;
 
 function info(t, erreur) { const m = $('msg'); m.textContent = t; m.className = erreur ? 'err' : ''; }
 function etat(c) {
@@ -149,7 +152,7 @@ async function connecter() {
     file = []; msgJoy = null; occupe = false;
     etat(true);
     envoyerOrdre('V,' + $('vmax').value);
-    info('Connecté. Pouce gauche : vitesse · pouce droit : direction.');
+    info('Connecté. Pouce gauche : orientation · pouce droit : vitesse.');
   } catch (e) {
     rx = null; etat(false);
     if (e && e.name === 'NotFoundError') info('Aucun robot choisi. Le robot est-il allumé ?', true);
@@ -168,7 +171,25 @@ $('connect').addEventListener('click', () => {
 });
 
 // ---------- joysticks (chacun suit son propre doigt) ----------
-function envoyer() { envoyerJoy('J,' + direction + ',' + vitesse); }
+// Orientation (joystick gauche) : un sens de déplacement sur 360°.
+// Vitesse (joystick droit) : 0 au repos, 100 % tout en haut ; vers le bas = 0.
+// Ordre envoyé au robot : J,x,y = sens × vitesse.
+const AVANT_PAR_DEFAUT = true;   // orientation au centre + vitesse -> le robot va tout droit devant
+let ox = 0, oy = 0;              // orientation (-1..1), 0,0 = joystick au repos
+let gaz = 0;                     // vitesse 0..100
+
+function nomSens(x, y) {
+  if (x === 0 && y === 0) return AVANT_PAR_DEFAUT ? 'avant' : '—';
+  const a = Math.atan2(y, x) * 180 / Math.PI;        // 90 = avant
+  const noms = ['droite', 'avant-droite', 'avant', 'avant-gauche', 'gauche', 'arrière-gauche', 'arrière', 'arrière-droite'];
+  return noms[((Math.round(a / 45) % 8) + 8) % 8];
+}
+function ordre() {
+  let ux = ox, uy = oy;
+  if (ux === 0 && uy === 0) { if (!AVANT_PAR_DEFAUT) return [0, 0]; uy = 1; }
+  return [Math.round(ux * gaz), Math.round(uy * gaz)];
+}
+function envoyer() { const [x, y] = ordre(); envoyerJoy('J,' + x + ',' + y); }
 function demarrerEnvoi() { if (!minuteur) { envoyer(); minuteur = setInterval(envoyer, 66); } }
 function arreterEnvoiSiLibre() {
   if (sticks.every(s => s.doigt === null)) {
@@ -178,24 +199,31 @@ function arreterEnvoiSiLibre() {
   }
 }
 
-function creerStick(zoneId, boutonId, axe, labelId, appliquer) {
+function creerStick(zoneId, boutonId, type, appliquer) {   // type : 'xy' (360°) ou 'gaz' (vertical, haut seulement)
   const s = { zone: $(zoneId), bouton: $(boutonId), doigt: null };
-  function placer(v) {                                   // v : -1..1 sur l'axe du joystick
-    if (axe === 'y') { s.bouton.style.left = '50%'; s.bouton.style.top = (50 - v * 32) + '%'; }
-    else { s.bouton.style.top = '50%'; s.bouton.style.left = (50 + v * 32) + '%'; }
+  function placer(px, py) {                                // px, py : -1..1 (py positif = haut)
+    s.bouton.style.left = (50 + px * 32) + '%';
+    s.bouton.style.top  = (50 - py * 32) + '%';
   }
   function lire(ev) {
     const r = s.zone.getBoundingClientRect();
     const rayon = r.width / 2;
-    let v = axe === 'y'
-      ? -(ev.clientY - (r.top + rayon)) / (rayon * 0.64)
-      :  (ev.clientX - (r.left + rayon)) / (rayon * 0.64);
-    v = Math.max(-1, Math.min(1, v));
-    placer(v);
-    let p = Math.round(v * 100);
-    if (Math.abs(p) < 8) p = 0;                         // zone morte au centre
-    $(labelId).textContent = p + ' %';
-    appliquer(p);
+    let dx = (ev.clientX - (r.left + rayon)) / (rayon * 0.64);
+    let dy = -(ev.clientY - (r.top + rayon)) / (rayon * 0.64);
+    if (type === 'gaz') {
+      dx = 0;
+      dy = Math.max(0, Math.min(1, dy));                   // seulement vers le haut
+      placer(0, dy);
+      let p = Math.round(dy * 100);
+      if (p < 5) p = 0;
+      appliquer(p);
+    } else {
+      const n = Math.hypot(dx, dy);
+      if (n > 1) { dx /= n; dy /= n; }
+      placer(dx, dy);
+      if (Math.hypot(dx, dy) < 0.25) appliquer(0, 0);      // zone morte : pas d'orientation choisie
+      else { const m = Math.hypot(dx, dy); appliquer(dx / m, dy / m); }   // sens seulement (longueur 1)
+    }
   }
   s.zone.addEventListener('pointerdown', ev => {
     if (s.doigt !== null) return;
@@ -214,18 +242,17 @@ function creerStick(zoneId, boutonId, axe, labelId, appliquer) {
   s.relacher = () => {
     s.doigt = null;
     s.bouton.classList.add('libre');
-    placer(0);
-    $(labelId).textContent = '0 %';
-    appliquer(0);
+    placer(0, 0);
+    if (type === 'gaz') appliquer(0); else appliquer(0, 0);
     arreterEnvoiSiLibre();
   };
   return s;
 }
 const sticks = [
-  creerStick('sVit', 'bVit', 'y', 'lVit', p => { vitesse = p; }),
-  creerStick('sDir', 'bDir', 'x', 'lDir', p => { direction = p; })
+  creerStick('sDir', 'bDir', 'xy', (x, y) => { ox = x; oy = y; $('lDir').textContent = nomSens(x, y); }),
+  creerStick('sVit', 'bVit', 'gaz', p => { gaz = p; $('lVit').textContent = p + ' %'; $('jauge').style.height = (p * 0.4) + '%'; })
 ];
-function toutRelacher() { sticks.forEach(s => { if (s.doigt !== null) s.relacher(); }); vitesse = 0; direction = 0; }
+function toutRelacher() { sticks.forEach(s => { if (s.doigt !== null) s.relacher(); }); ox = 0; oy = 0; gaz = 0; }
 
 // ---------- vitesse max, STOP, plein écran ----------
 $('vmax').addEventListener('input', e => { $('vval').textContent = e.target.value + ' %'; });
