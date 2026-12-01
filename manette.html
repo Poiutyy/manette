@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#16181d">
+<title>Manette Sumo</title>
+<style>
+/* VOICE: un vrai objet de jeu, net et sans fioritures
+   IDEA: une manette de console posée à plat sur l'écran
+   PICTURE: le gros joystick rond est l'image de la page
+   COLOUR and TYPE: anthracite, orange du ring, rouge pour STOP · police système grasse
+   LAYOUT: portrait : barre d'état, joystick, vitesse, STOP · paysage : joystick à gauche, réglages à droite */
+:root{--bg:#16181d;--pad:#22252d;--line:#343844;--ink:#f2f3f5;--mute:#9aa0ac;--acc:#ff7a1a;--ok:#2fcf7a;--stop:#e5383b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  user-select:none;-webkit-user-select:none;overscroll-behavior:none;touch-action:none;overflow:hidden}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:14px;padding:14px max(14px,env(safe-area-inset-left)) 18px}
+header{display:flex;align-items:center;gap:12px}
+h1{font-size:20px;margin:0;font-weight:800;letter-spacing:.2px}
+.etat{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px;margin-left:auto}
+.dot{width:12px;height:12px;border-radius:50%;background:#555b66;box-shadow:0 0 0 3px #555b6633}
+.on .dot{background:var(--ok);box-shadow:0 0 0 3px #2fcf7a44}
+.on .etat{color:var(--ink)}
+button{font:inherit;font-weight:800;border:0;border-radius:14px;min-height:48px;padding:0 18px;color:var(--ink);background:var(--pad);
+  border:1px solid var(--line)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#connect{background:var(--acc);border-color:var(--acc);color:#1a1006}
+.on #connect{background:var(--pad);border-color:var(--line);color:var(--ink)}
+.centre{display:grid;place-items:center}
+#zone{position:relative;width:min(78vw,52vh,380px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 50% 45%,#2b2f39,#1c1f26 70%);border:2px solid var(--line);
+  box-shadow:inset 0 10px 30px #0008,0 2px 0 #ffffff10}
+#zone::before,#zone::after{content:"";position:absolute;background:var(--line);opacity:.7}
+#zone::before{left:50%;top:12%;bottom:12%;width:2px;transform:translateX(-1px)}
+#zone::after{top:50%;left:12%;right:12%;height:2px;transform:translateY(-1px)}
+#bouton{position:absolute;left:50%;top:50%;width:38%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 40% 35%,#ffa25c,var(--acc) 55%,#c8560b);box-shadow:0 8px 18px #000a,inset 0 -6px 12px #0004;z-index:1}
+.lbl{position:absolute;color:var(--mute);font-size:13px;font-weight:700}
+.av{top:3%;left:50%;transform:translateX(-50%)}.ar{bottom:3%;left:50%;transform:translateX(-50%)}
+.ga{left:4%;top:50%;transform:translateY(-50%)}.dr{right:4%;top:50%;transform:translateY(-50%)}
+.bas{display:grid;gap:12px}
+.vit{display:flex;align-items:center;gap:12px;background:var(--pad);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.vit span{font-weight:800;white-space:nowrap}
+#val{min-width:4ch;text-align:right;color:var(--acc)}
+input[type=range]{flex:1;accent-color:var(--acc);height:32px}
+#stop{background:var(--stop);border-color:var(--stop);min-height:64px;font-size:22px;letter-spacing:1px}
+#msg{color:var(--mute);font-size:14px;min-height:1.4em;text-align:center}
+#msg.err{color:#ff8b8d}
+.lect{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;text-align:center}
+@media (orientation:landscape) and (max-height:560px){
+  .app{grid-template-rows:auto 1fr;grid-template-columns:1fr minmax(240px,38%)}
+  header{grid-column:1/-1}
+  #zone{width:min(70vh,46vw)}
+  .bas{align-content:center}
+}
+@media (prefers-reduced-motion:no-preference){#bouton.libre{transition:left .12s ease-out,top .12s ease-out}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <h1>Manette Sumo</h1>
+    <div class="etat"><span class="dot"></span><span id="etat">déconnecté</span></div>
+    <button id="connect" type="button">Connecter</button>
+  </header>
+
+  <div class="centre">
+    <div id="zone" aria-label="Joystick : glissez pour piloter le robot">
+      <span class="lbl av">avant</span><span class="lbl ar">arrière</span>
+      <span class="lbl ga">gauche</span><span class="lbl dr">droite</span>
+      <div id="bouton" class="libre"></div>
+    </div>
+  </div>
+
+  <div class="bas">
+    <div class="lect" id="lect">x 0 · y 0</div>
+    <label class="vit"><span>Vitesse max</span><input id="vitesse" type="range" min="20" max="100" step="5" value="100"><span id="val">100 %</span></label>
+    <button id="stop" type="button">STOP</button>
+    <div id="msg">Allumez le robot, puis touchez « Connecter ».</div>
+  </div>
+</div>
+
+<script>
+{
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const enc = new TextEncoder();
+const $ = id => document.getElementById(id);
+const app = $('app'), zone = $('zone'), bouton = $('bouton');
+
+let device = null, rx = null, sansReponse = false;
+let occupe = false, file = [], msgJoy = null;
+let jx = 0, jy = 0, actif = false, minuteur = null;
+
+function info(t, erreur) { const m = $('msg'); m.textContent = t; m.className = erreur ? 'err' : ''; }
+function etat(connecte) {
+  app.classList.toggle('on', connecte);
+  $('etat').textContent = connecte ? 'connecté' : 'déconnecté';
+  $('connect').textContent = connecte ? 'Déconnecter' : 'Connecter';
+}
+
+// ---------- envoi : une écriture à la fois, les ordres importants passent avant le joystick ----------
+async function ecrire(texte) {
+  const data = enc.encode(texte + '\n');
+  if (sansReponse && rx.writeValueWithoutResponse) return rx.writeValueWithoutResponse(data);
+  if (rx.writeValueWithResponse) return rx.writeValueWithResponse(data);
+  return rx.writeValue(data);
+}
+async function pompe() {
+  if (occupe || !rx) return;
+  let t;
+  if (file.length) t = file.shift();
+  else if (msgJoy !== null) { t = msgJoy; msgJoy = null; }
+  else return;
+  occupe = true;
+  try { await ecrire(t); } catch (e) { console.warn(e); }
+  occupe = false;
+  pompe();
+}
+function envoyerOrdre(t) { if (!rx) return; file.push(t); pompe(); }
+function envoyerJoy(t) { if (!rx) return; msgJoy = t; pompe(); }
+
+// ---------- connexion Bluetooth ----------
+async function connecter() {
+  if (!window.isSecureContext || !navigator.bluetooth) {
+    info('Bluetooth indisponible ici : ouvrez cette page dans Chrome sur Android, à une adresse https://', true);
+    return;
+  }
+  try {
+    info('Choisissez « SUMO-ROBOKO » dans la liste…');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'SUMO' }, { services: [NUS] }],
+      optionalServices: [NUS]
+    });
+    device.addEventListener('gattserverdisconnected', deconnecte);
+    info('Connexion…');
+    const serveur = await device.gatt.connect();
+    const service = await serveur.getPrimaryService(NUS);
+    rx = await service.getCharacteristic(RX);
+    sansReponse = !!rx.properties.writeWithoutResponse;
+    file = []; msgJoy = null; occupe = false;
+    etat(true);
+    envoyerOrdre('V,' + $('vitesse').value);
+    info('Connecté. Glissez le rond orange pour piloter.');
+  } catch (e) {
+    rx = null; etat(false);
+    if (e && e.name === 'NotFoundError') info('Aucun robot choisi. Le robot est-il allumé ?', true);
+    else info('Échec de connexion : ' + (e && e.message ? e.message : e), true);
+  }
+}
+function deconnecte() {
+  rx = null; occupe = false; file = []; msgJoy = null;
+  relacher();
+  etat(false);
+  info('Robot déconnecté (il s’est arrêté). Touchez « Connecter ».', true);
+}
+$('connect').addEventListener('click', () => {
+  if (device && device.gatt.connected) { envoyerOrdre('S'); setTimeout(() => device.gatt.disconnect(), 150); }
+  else connecter();
+});
+
+// ---------- joystick ----------
+function placer(px, py) {                         // px, py : -1..1
+  bouton.style.left = (50 + px * 31) + '%';
+  bouton.style.top  = (50 + py * 31) + '%';
+}
+function lirePosition(ev) {
+  const r = zone.getBoundingClientRect();
+  const rayon = r.width / 2;
+  let dx = (ev.clientX - (r.left + rayon)) / (rayon * 0.62);
+  let dy = (ev.clientY - (r.top + rayon)) / (rayon * 0.62);
+  const n = Math.hypot(dx, dy);
+  if (n > 1) { dx /= n; dy /= n; }
+  placer(dx, dy);
+  let x = Math.round(dx * 100), y = Math.round(-dy * 100);   // y positif = avant
+  if (Math.abs(x) < 8) x = 0;
+  if (Math.abs(y) < 8) y = 0;
+  jx = x; jy = y;
+  $('lect').textContent = 'x ' + x + ' · y ' + y;
+}
+function tic() { envoyerJoy('J,' + jx + ',' + jy); }   // ~15 fois par seconde tant que le doigt est posé
+function appuyer(ev) {
+  ev.preventDefault();
+  zone.setPointerCapture(ev.pointerId);
+  actif = true;
+  bouton.classList.remove('libre');
+  lirePosition(ev);
+  tic();
+  clearInterval(minuteur);
+  minuteur = setInterval(tic, 66);
+}
+function bouger(ev) { if (actif) { ev.preventDefault(); lirePosition(ev); } }
+function relacher() {
+  actif = false;
+  clearInterval(minuteur);
+  bouton.classList.add('libre');
+  placer(0, 0);
+  jx = 0; jy = 0;
+  $('lect').textContent = 'x 0 · y 0';
+  msgJoy = null;
+  envoyerOrdre('J,0,0');
+}
+zone.addEventListener('pointerdown', appuyer);
+zone.addEventListener('pointermove', bouger);
+zone.addEventListener('pointerup', relacher);
+zone.addEventListener('pointercancel', relacher);
+zone.addEventListener('lostpointercapture', () => { if (actif) relacher(); });
+
+// ---------- vitesse et STOP ----------
+$('vitesse').addEventListener('input', e => { $('val').textContent = e.target.value + ' %'; });
+$('vitesse').addEventListener('change', e => envoyerOrdre('V,' + e.target.value));
+$('stop').addEventListener('click', () => { relacher(); file = []; envoyerOrdre('S'); info('STOP envoyé.'); });
+
+// si l'application passe en arrière-plan : on arrête le robot
+document.addEventListener('visibilitychange', () => { if (document.hidden) { relacher(); envoyerOrdre('S'); } });
+
+if (!window.isSecureContext || !navigator.bluetooth)
+  info('Pour piloter : ouvrez cette page dans Chrome sur Android, à une adresse https://', true);
+}
+</script>
+</body>
+</html>
